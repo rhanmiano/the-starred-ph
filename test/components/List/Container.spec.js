@@ -45,6 +45,7 @@ describe('Container', () => {
   let store
 
   beforeEach(() => {
+    localStorage.clear()
     actions = {
       ...actions,
       getCollectedRepos: jest.fn(),
@@ -116,5 +117,109 @@ describe('Container', () => {
 
     const listItem = wrapper.findAllComponents(ListItem)
     expect(listItem).toHaveLength(size)
+  })
+
+  it('renders list and grid view toggles with list view active by default', () => {
+    const repos = getRepos(3)
+    const wrapper = createTestWrapper(Container, {
+      ...options,
+      propsData: {
+        repos,
+      },
+      store,
+    })
+
+    const listBtn = wrapper.find('.ui-card-view-type .--list-view')
+    const gridBtn = wrapper.find('.ui-card-view-type .--grid-view')
+
+    expect(listBtn.exists()).toBe(true)
+    expect(gridBtn.exists()).toBe(true)
+    expect(listBtn.classes()).toContain('-active')
+    expect(gridBtn.classes()).not.toContain('-active')
+    expect(wrapper.find('.ui-card--list-view').exists()).toBe(true)
+    expect(wrapper.find('.ui-card--grid-view').exists()).toBe(false)
+  })
+
+  it('switches to grid view when grid toggle is clicked and saves preference', async () => {
+    const repos = getRepos(3)
+    const wrapper = createTestWrapper(Container, {
+      ...options,
+      propsData: {
+        repos,
+      },
+      store,
+    })
+
+    const gridBtn = wrapper.find('.ui-card-view-type .--grid-view')
+    await gridBtn.trigger('click')
+
+    expect(wrapper.vm.viewType).toBe(false)
+    expect(gridBtn.classes()).toContain('-active')
+    expect(
+      wrapper.find('.ui-card-view-type .--list-view').classes()
+    ).not.toContain('-active')
+    expect(wrapper.find('.ui-card--grid-view').exists()).toBe(true)
+    expect(wrapper.find('.ui-card--list-view').exists()).toBe(false)
+    expect(localStorage.getItem('tph-view-type')).toBe('grid')
+  })
+
+  it('switches back to list view when list toggle is clicked and updates preference', async () => {
+    localStorage.setItem('tph-view-type', 'grid')
+    const repos = getRepos(3)
+    const wrapper = createTestWrapper(Container, {
+      ...options,
+      propsData: {
+        repos,
+      },
+      store,
+    })
+
+    const listBtn = wrapper.find('.ui-card-view-type .--list-view')
+    await listBtn.trigger('click')
+
+    expect(wrapper.vm.viewType).toBe(true)
+    expect(listBtn.classes()).toContain('-active')
+    expect(
+      wrapper.find('.ui-card-view-type .--grid-view').classes()
+    ).not.toContain('-active')
+    expect(wrapper.find('.ui-card--list-view').exists()).toBe(true)
+    expect(wrapper.find('.ui-card--grid-view').exists()).toBe(false)
+    expect(localStorage.getItem('tph-view-type')).toBe('list')
+  })
+
+  it('restores saved grid view preference from localStorage on mount', () => {
+    localStorage.setItem('tph-view-type', 'grid')
+    const repos = getRepos(3)
+    const wrapper = createTestWrapper(Container, {
+      ...options,
+      propsData: {
+        repos,
+      },
+      store,
+    })
+
+    expect(wrapper.vm.viewType).toBe(false)
+    expect(wrapper.find('.ui-card-view-type .--grid-view').classes()).toContain(
+      '-active'
+    )
+    expect(wrapper.find('.ui-card--grid-view').exists()).toBe(true)
+  })
+
+  it('falls back to list view when localStorage has an invalid value', () => {
+    localStorage.setItem('tph-view-type', 'invalid')
+    const repos = getRepos(3)
+    const wrapper = createTestWrapper(Container, {
+      ...options,
+      propsData: {
+        repos,
+      },
+      store,
+    })
+
+    expect(wrapper.vm.viewType).toBe(true)
+    expect(wrapper.find('.ui-card-view-type .--list-view').classes()).toContain(
+      '-active'
+    )
+    expect(wrapper.find('.ui-card--list-view').exists()).toBe(true)
   })
 })

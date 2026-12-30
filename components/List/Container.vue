@@ -1,6 +1,5 @@
 <template>
   <section class="ui-card--container">
-    <!-- Toggle view, commented out temporarily -->
     <div class="ui-card-utilities">
       <div class="ui-card-list-type">
         <select
@@ -13,10 +12,14 @@
           <option value="Organization">Organizations</option>
         </select>
       </div>
-      <!-- <div class="ui-card-view-type">
-        <div
+      <div class="ui-card-view-type">
+        <button
+          type="button"
           class="view-type --list-view"
           :class="{ '-active': viewType }"
+          :aria-pressed="viewType"
+          aria-label="List view"
+          title="List view"
           @click="toggleViewType(true)"
         >
           <unicon
@@ -27,10 +30,14 @@
             :fill="$store.state.colors.colors.brand"
             icon-style="monochrome"
           ></unicon>
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           class="view-type --grid-view"
           :class="{ '-active': !viewType }"
+          :aria-pressed="!viewType"
+          aria-label="Grid view"
+          title="Grid view"
           @click="toggleViewType(false)"
         >
           <unicon
@@ -41,10 +48,10 @@
             :fill="$store.state.colors.colors.brand"
             icon-style="monochrome"
           ></unicon>
-        </div>
-      </div> -->
+        </button>
+      </div>
     </div>
-    <div v-show="!loading && repos.length > 0">
+    <div v-show="!loading && repos.length > 0" :class="viewClass">
       <!-- <transition-group name="list" tag="section"> -->
       <ListItem
         v-for="(repo, id) in repos"
@@ -54,7 +61,7 @@
       />
       <!-- </transition-group> -->
     </div>
-    <div v-show="loading">
+    <div v-show="loading" :class="viewClass">
       <ListItemDimmer v-for="{ index } in placeholder" :key="index" />
     </div>
   </section>
@@ -62,6 +69,28 @@
 
 <script>
 import { mapActions, mapGetters } from 'vuex'
+
+const VIEW_TYPE_STORAGE_KEY = 'tph-view-type'
+
+const getSavedViewType = () => {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return null
+  }
+
+  try {
+    const savedView = window.localStorage.getItem(VIEW_TYPE_STORAGE_KEY)
+    if (savedView === 'grid') {
+      return false
+    }
+    if (savedView === 'list') {
+      return true
+    }
+  } catch (err) {
+    // Ignore storage read errors in restricted browsing contexts
+  }
+
+  return null
+}
 
 export default {
   props: {
@@ -71,10 +100,10 @@ export default {
     },
   },
   data() {
+    const savedViewType = getSavedViewType()
     return {
       placeholder: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-      viewType: true,
-      gridViewActive: false,
+      viewType: savedViewType !== null ? savedViewType : true,
     }
   },
   computed: {
@@ -82,13 +111,37 @@ export default {
       loading: 'github/loading',
       type: 'github/type',
     }),
+    viewClass() {
+      return this.viewType ? 'ui-card--list-view' : 'ui-card--grid-view'
+    },
+  },
+  mounted() {
+    this.restoreViewType()
   },
   methods: {
     ...mapActions({
       setType: 'github/setType',
     }),
+    restoreViewType() {
+      const savedViewType = getSavedViewType()
+      if (savedViewType !== null) {
+        this.viewType = savedViewType
+      }
+    },
     toggleViewType(val) {
-      this.viewType = val
+      const isListView = Boolean(val)
+      this.viewType = isListView
+
+      if (typeof window !== 'undefined' && window.localStorage) {
+        try {
+          window.localStorage.setItem(
+            VIEW_TYPE_STORAGE_KEY,
+            isListView ? 'list' : 'grid'
+          )
+        } catch (err) {
+          // Ignore storage write errors in restricted browsing contexts
+        }
+      }
     },
     onTypeChange(e) {
       this.setType(e.currentTarget.value)
@@ -123,7 +176,7 @@ export default {
 }
 
 .ui-card-utilities {
-  @apply flex flex-wrap justify-start;
+  @apply flex flex-wrap justify-between items-center;
 
   .ui-card-list-type {
     select#list_type {
@@ -147,11 +200,15 @@ export default {
   .ui-card-view-type {
     @apply flex flex-wrap justify-end;
 
-    > div.view-type {
+    > .view-type {
       @apply cursor-pointer opacity-30;
+      background: transparent;
+      border: 0;
+      padding: 0;
       transition: all 200ms ease-out;
 
-      &:hover {
+      &:hover,
+      &:focus-visible {
         @apply opacity-100;
       }
 
@@ -172,6 +229,47 @@ export default {
   .--list-view {
     @apply flex;
     transform: rotateZ(90deg) scale(0.93);
+  }
+}
+
+.ui-card--grid-view {
+  @apply mt-5 grid grid-cols-1 md:grid-cols-2 gap-5;
+
+  .ui-card--list {
+    @apply h-full;
+  }
+
+  .ui-card--list-item {
+    @apply mt-0 h-full flex-col justify-between;
+  }
+
+  .--list-item-info {
+    @apply flex-col justify-between;
+  }
+
+  .--list-item-meta {
+    > div > span {
+      @apply w-full;
+    }
+  }
+
+  .--list-item-stars {
+    @apply justify-start mt-4;
+    width: 100%;
+
+    .--stars-container {
+      @apply border-0;
+      width: auto;
+      height: auto;
+
+      span.--stars-icon {
+        @apply w-auto border-r-0 mr-2;
+      }
+
+      span.--stars-count {
+        @apply text-sm;
+      }
+    }
   }
 }
 
